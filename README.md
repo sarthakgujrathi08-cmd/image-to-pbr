@@ -1,42 +1,82 @@
 # Image-to-PBR Texture Generator
 
-Turn a single photo of a surface (bark, brick, fabric, concrete, metal) into a full set of PBR texture maps: **base color, normal, roughness, metallic and height** — then preview the material on a 3D object and export it for Blender, Unity, Unreal or glTF.
+Turn a single photo of a surface (bark, brick, fabric, concrete, metal) into a full set of PBR texture maps: **base color, normal, roughness, metallic and height** - then preview the material on a 3D object and export it for Blender, Unity, Unreal or glTF.
 
-Built from the PRD in `docs/PRD.md`. See `docs/` for the model card, API reference and engine import guides.
+Built from the PRD in [`docs/PRD.md`](docs/PRD.md).
 
 ## What's in the box
 
 | Part | Path | Description |
 | --- | --- | --- |
-| ML model | `pbr/model.py` | U-Net with a ResNet34 encoder, 8-channel PBR output head |
-| Renderer | `pbr/renderer.py` | Differentiable GGX renderer used for synthetic training inputs and the rendering loss |
-| Data prep | `pbr/prepare_data.py` | Streams MatSynth, downscales and caches materials as `.npz` |
-| Training | `pbr/train.py` | On-the-fly input rendering, composite loss, validation grids |
+| ML model | `pbr/model.py` | U-Net with a ResNet34 encoder, 8 raw channels decoded to 5 PBR maps |
+| Renderer | `pbr/renderer.py` | Differentiable Cook-Torrance GGX renderer for synthetic inputs and the rendering loss |
+| Data prep | `pbr/prepare_data.py` | Streams MatSynth, caches materials as `.npz`; offline `--synthetic` mode |
+| Training | `pbr/train.py` | On-the-fly input rendering, composite loss, validation grids, checkpoints |
 | Evaluation | `pbr/evaluate.py` | Normal angular error, per-map L1, re-render error |
-| Inference CLI | `pbr/infer.py` | `python -m pbr.infer photo.jpg --out out/` |
-| API service | `pbr/api/` | FastAPI, bounded GPU queue, 1-hour retention, ZIP export |
+| Post-processing | `pbr/postprocess.py` | Normal strength, height/roughness/metallic adjustments, ZIP export |
+| Inference CLI | `pbr/infer.py` | `python -m pbr.infer photo.jpg --out out/`, optional Gradio UI |
+| API service | `pbr/api/` | FastAPI, bounded single-worker queue, 1-hour retention, rate limiting, ZIP export |
 | Web app | `web/` | React + TypeScript + Vite + Tailwind, three.js preview |
-| Tests | `tests/` | Unit + API + e2e tests |
+| Tests | `tests/` | Model, renderer, data, training smoke, inference, API, evaluation |
+| Docs | `docs/` | PRD, model card, API reference, architecture, engine import, privacy, attribution |
 
 ## Quick start
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest                      # run the test suite
-python -m pbr.infer samples/bark.jpg --out out/   # CLI inference
-uvicorn pbr.api.main:app --reload      # API at http://localhost:8000
+python -m pip install -r requirements.txt
+python -m pytest                                     # 36 tests
+
+python -m pbr.infer samples/brick-02.jpg --out out/ --zip   # CLI inference
+uvicorn pbr.api.main:app --reload                     # API at http://localhost:8000
 ```
 
-Web app:
+Web app (needs Node 18+):
 
 ```bash
-cd web && npm install && npm run dev
+cd web
+npm install
+npm run dev        # http://localhost:5173, proxies /v1 to :8000
 ```
+
+Docker:
+
+```bash
+docker compose up --build      # API + built web app on http://localhost:8000
+```
+
+## Training
+
+```bash
+# Offline smoke data (procedural materials, no download)
+python -m pbr.prepare_data --synthetic 200 --out data --grid
+
+# Real MatSynth subset (requires the `datasets` extra)
+python -m pbr.prepare_data --n 800 --out data
+
+# Train (GPU recommended), then evaluate
+python -m pbr.train --data data --steps 15000 --bs 16 --amp --out runs/v1
+python -m pbr.evaluate --data data --ckpt runs/v1/best.pt --out runs/v1/eval.json
+```
+
+Without a checkpoint the API and web app fall back to a classical
+heuristic backend, so every part of the product works out of the box; the
+trained model upgrades the quality.
 
 ## Normal map convention
 
-Internally the model predicts **OpenGL (+Y up)** normals, the Blender and Unity convention. Exports default to OpenGL; pass `--directx` (CLI) or toggle it in the UI to invert the green channel for Unreal and DirectX-style engines.
+Internally the model predicts **OpenGL (+Y up)** normals, the Blender and Unity convention. Exports default to OpenGL; pass `--directx` (CLI), send `directx=true` (API) or toggle it in the UI to invert the green channel for Unreal and DirectX-style engines.
+
+## Project structure
+
+```
+pbr/            Python package: model, renderer, data, train, evaluate, infer, postprocess, api/
+web/            React + TypeScript web app
+tests/          pytest suite
+docs/           PRD and documentation
+scripts/        Sample generation helpers
+samples/        Generated sample surface photos
+```
 
 ## License
 
-Code is MIT licensed. MatSynth materials keep their original CC0 / CC-BY licenses; attribution is generated by `pbr/prepare_data.py` into `data/ATTRIBUTION.md`.
+Code is MIT licensed (see `LICENSE`). MatSynth materials keep their original CC0 / CC-BY licenses; attribution is generated by `pbr/prepare_data.py` into `data/ATTRIBUTION.md` and summarized in `docs/ATTRIBUTION.md`.
