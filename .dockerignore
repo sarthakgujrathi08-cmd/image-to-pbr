@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+web/node_modules
+web/src
+data
+runs
+demo_*
+out
+__pycache__
+*.pyc
+.pytest_cache
+tests

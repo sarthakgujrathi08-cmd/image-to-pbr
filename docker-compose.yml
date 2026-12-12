@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Point this at a checkpoint mounted below to use the trained model.
+      PBR_CHECKPOINT: ${PBR_CHECKPOINT:-}
+      PBR_DEVICE: ${PBR_DEVICE:-auto}
+      PBR_RETENTION_SECONDS: "3600"
+      PBR_MAX_QUEUE: "8"
+    volumes:
+      - pbr-data:/data
+      - ./runs:/app/runs:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+
+volumes:
+  pbr-data:
