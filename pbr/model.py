@@ -137,10 +137,10 @@ def decode_maps(raw: torch.Tensor) -> dict[str, torch.Tensor]:
     """
     base = torch.sigmoid(raw[:, 0:3])
     nxy = torch.tanh(raw[:, 3:5])
-    # Clamp XY into the unit disk so Z is real; keeps gradients finite at the rim.
-    max_abs = nxy.abs().amax(dim=1, keepdim=True).clamp_min(1e-6)
-    nxy = nxy / max_abs.clamp_min(1.0) * torch.tanh(max_abs)
-    nxy = nxy.clamp(-0.999, 0.999)
+    # Project XY into the unit disk so Z is real and the vector is unit length.
+    radius = nxy.norm(dim=1, keepdim=True)
+    scale = (1.0 - 1e-4) / radius.clamp_min(1.0)
+    nxy = nxy * scale
     nz = torch.sqrt((1.0 - (nxy**2).sum(dim=1, keepdim=True)).clamp_min(1e-6))
     normal = torch.cat([nxy, nz], dim=1)
     return {

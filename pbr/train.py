@@ -81,10 +81,10 @@ class MaterialDataset(Dataset):
             maps = {k: np.asarray(Image.fromarray(v).resize((self.size, self.size), Image.BILINEAR)) for k, v in maps.items()}
 
         def rgb(v: np.ndarray) -> torch.Tensor:
-            return torch.from_numpy(np.ascontiguousarray(v)).float().permute(2, 0, 1) / 255.0
+            return torch.from_numpy(np.array(v, copy=True)).float().permute(2, 0, 1) / 255.0
 
         def gray(v: np.ndarray) -> torch.Tensor:
-            return torch.from_numpy(np.ascontiguousarray(v)).float().unsqueeze(0) / 255.0
+            return torch.from_numpy(np.array(v, copy=True)).float().unsqueeze(0) / 255.0
 
         return {
             "basecolor": rgb(maps["base"]),
@@ -128,8 +128,8 @@ def composite_loss(
         for _ in range(2):
             light = sample_lights(pred["basecolor"].shape[0], device=device, generator=generator)
             render = render + F.l1_loss(
-                render_material(pred, light, generator=None),
-                render_material(target, light, generator=None),
+                render_material(pred, light),
+                render_material(target, light),
             )
         parts["render"] = render
     total = sum(parts.values())
@@ -161,7 +161,6 @@ def save_grid(
             for maps in (pred, target):
                 cell = maps[name][0].detach().cpu().clamp(0, 1)
                 if cell.shape[0] == 3:
-                    cell = cell.flip(0) if name == "normal" else cell  # show as RGB anyway
                     cells.append(cell.permute(1, 2, 0))
                 else:
                     cells.append(cell.permute(1, 2, 0).expand(-1, -1, 3))
@@ -217,7 +216,7 @@ def train(args: argparse.Namespace) -> Path:
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
         optimizer, max_lr=args.lr, total_steps=max(1, args.steps), pct_start=0.1
     )
-    scaler = torch.amp.GradScaler("cuda", enabled=args.amp and device.type == "cuda")
+    scaler = torch.amp.GradScaler("cuda") if args.amp and device.type == "cuda" else None
 
     model.train()
     step = 0
@@ -236,11 +235,16 @@ def train(args: argparse.Namespace) -> Path:
                 pred = decode_maps(raw)
                 loss, parts = composite_loss(pred, target)
             optimizer.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            scaler.step(optimizer)
-            scaler.update()
+            if scaler is not None:
+                scaler.scale(loss).backward()
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                optimizer.step()
             scheduler.step()
 
             step += 1
@@ -250,7 +254,7 @@ def train(args: argparse.Namespace) -> Path:
                 elapsed = time.time() - t0
                 rate = step / max(elapsed, 1e-6)
                 summary = " ".join(f"{k}={v:.4f}" for k, v in running.items())
-                print(f"step {step}/{args.steps} loss={float(loss):.4f} {summary} ({rate:.2f} it/s)", flush=True)
+                print(f"step {step}/{args.steps} loss={float(loss.detach()):.4f} {summary} ({rate:.2f} it/s)", flush=True)
 
             if step % args.val_every == 0 or step == args.steps:
                 save_grid(model, val_dataset, out_dir / f"val_{step:06d}.png", device)

@@ -1,45 +1,53 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "image-to-pbr"
-description = "Single-image SVBRDF estimation and PBR texture-map export."
+version = "1.0.0"
+description = "Turn a single photo into PBR texture maps: base color, normal, roughness, metallic and height."
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+authors = [{ name = "Sarthak Gujrathi" }]
 dependencies = [
-    "numpy>=1.26",
-    "Pillow>=10.0",
     "torch>=2.1",
     "torchvision>=0.16",
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
+    "huggingface_hub>=0.23",
 ]
-dynamic = ["version"]
 
 [project.optional-dependencies]
-api = [
-    "fastapi>=0.110",
-    "python-multipart>=0.0.9",
-    "uvicorn[standard]>=0.29",
-]
-dev = [
-    "pytest>=8.0",
-    "ruff>=0.5",
-]
+train = ["datasets>=2.18"]
+ui = ["gradio>=4.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.4", "mypy>=1.9"]
+
+[project.scripts]
+pbr-infer = "pbr.infer:main"
+pbr-train = "pbr.train:main"
+pbr-prepare = "pbr.prepare_data:main"
+pbr-evaluate = "pbr.evaluate:main"
+pbr-api = "pbr.api.main:app"
 
 [tool.setuptools.packages.find]
 include = ["pbr*"]
 
-[tool.setuptools.dynamic]
-version = { attr = "pbr.__version__" }
-
 [tool.pytest.ini_options]
-addopts = "-q"
 testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "slow: long running tests",
+]
 
 [tool.ruff]
 line-length = 120
 target-version = "py310"
 
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true

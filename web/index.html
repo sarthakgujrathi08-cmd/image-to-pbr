@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Turn a single photo into basecolor, normal, roughness, metallic and height maps, tune them in the browser and export a ready-to-import PBR texture set."
+    />
+    <meta name="theme-color" content="#09090b" />
+    <title>Image-to-PBR · Photo to PBR texture generator</title>
+    <script>
+      // Apply the stored/system theme before first paint to avoid a flash.
+      try {
+        var stored = localStorage.getItem("image-to-pbr.theme");
+        var prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+        if (stored === "light" || (!stored && prefersLight)) {
+          document.documentElement.classList.remove("dark");
+        }
+      } catch (e) {
+        /* ignore */
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
