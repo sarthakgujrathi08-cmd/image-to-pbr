@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ML artifacts
+data/
+runs/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+*.npz
+
+# Web
+node_modules/
+web/dist/
+web/.vite/
+*.local
+
+# Env and editors
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Runtime output
+out/
+uploads/
+tmp/
