@@ -18,6 +18,7 @@ Built from the PRD in [`docs/PRD.md`](docs/PRD.md).
 | API service | `pbr/api/` | FastAPI, bounded single-worker queue, 1-hour retention, rate limiting, ZIP export |
 | Web app | `web/` | React + TypeScript + Vite + Tailwind, three.js preview |
 | Tests | `tests/` | Model, renderer, data, training smoke, inference, API, evaluation |
+| Scripts | `scripts/` | Sample photo generation and a live end-to-end API smoke test |
 | Docs | `docs/` | PRD, model card, API reference, architecture, engine import, privacy, attribution |
 
 ## Quick start
