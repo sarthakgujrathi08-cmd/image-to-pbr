@@ -21,7 +21,7 @@ Built from the PRD in `docs/PRD.md`. See `docs/` for the model card, API referen
 ## Quick start
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python -m pytest                      # run the test suite
 python -m pbr.infer samples/bark.jpg --out out/   # CLI inference
 uvicorn pbr.api.main:app --reload      # API at http://localhost:8000
