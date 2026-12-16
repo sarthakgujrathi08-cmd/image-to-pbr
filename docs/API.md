@@ -3,13 +3,13 @@
 FastAPI service that turns an uploaded photo into PBR maps. Interactive docs
 are served at `/docs` when the service runs.
 
-## Run
+# Run
 
 ```bash
 uvicorn pbr.api.main:app --host 0.0.0.0 --port 8000
 ```
 
-Environment variables:
+Environment variables : 
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
